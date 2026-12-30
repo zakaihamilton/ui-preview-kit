@@ -189,7 +189,9 @@ or `{ "type": "select", "selector": "...", "value": "..." }`.
 Set `waitForThemeAttribute` when the application applies the selected color scheme
 through an `html[data-theme]` attribute.
 
-The audit checks computed styles, page overflow and optionally text contrast and clipping.
+The audit checks computed styles, page overflow and failed web font loads. Text contrast
+and clipping checks are optional. Set `checks.fonts` to `warning` or `off` to change
+the default font-loading error severity.
 Contrast is a heuristic that skips unsupported colors, images, gradients and
 transparent backgrounds without a known opaque ancestor. Use a dedicated accessibility
 audit for broader coverage. Set `checks.clipping` and optionally `clippingSelectors`
@@ -209,7 +211,10 @@ success or warnings, 1 for rule errors, and 2 for setup or startup errors. Scree
 failures produce screenshots under `.ui-preview/artifacts/`. Set `screenshots` to
 `true` to capture all screens. Ignore this directory in Git and upload it from CI when
 needed. The browser only allows same-origin HTTP GET/HEAD requests and blocks
-`/api` requests. Use isolated synthetic preview routes.
+`/api` requests and HTTP redirects. WebSockets are blocked except for the
+same-origin Next.js development HMR channel, which only forwards server messages.
+Use canonical preview URLs and isolated synthetic preview routes. Playwright 1.48
+or newer with Chromium is required for network isolation.
 
 RepNix detects the configured `health:ui` script and runs the audit through
 `pnpm health`. For a standalone report, run

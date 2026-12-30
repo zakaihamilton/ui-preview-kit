@@ -1,6 +1,6 @@
 {
   "name": "ui-preview-kit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Shared React preview components and browser-based UI design audits.",
   "packageManager": "pnpm@10.33.0",
   "type": "module",

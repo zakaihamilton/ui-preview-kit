@@ -133,3 +133,98 @@ server: { deps: { inline: ['ui-preview-kit'] } },
 ## License
 
 MIT
+
+## Automated design audits
+
+Install the kit and either `@playwright/test` or `playwright` as a development
+dependency of the application. Install Chromium with the application's Playwright CLI.
+
+```sh
+pnpm exec playwright install chromium
+pnpm exec ui-preview audit
+pnpm exec ui-preview setup --url http://127.0.0.1:3000
+pnpm exec ui-preview setup --url http://127.0.0.1:3000 --write
+pnpm exec ui-preview record --write
+pnpm exec ui-preview check --format markdown
+```
+
+Setup previews its changes unless `--write` is supplied. It creates
+`ui-preview.config.json` and adds `health:ui` to package.json when available.
+Existing scripts and configurations are preserved. Setup does not install packages,
+change agent instructions or approve screenshots.
+
+A configuration can start a local server using an argument array. Omit `server` to
+audit an already running server. By default the server runs in a temporary copy
+with dependencies linked. Framework-generated files, including `AGENTS.md`, stay
+in the copy. Environment files, Git data and common build outputs are excluded.
+Servers inherit the process environment. Only set `server.isolate` to `false`
+for trusted commands whose writes to the original project you accept. Review server
+commands like any other project script. `ui-preview serve` keeps the configured
+server running for tools such as Playwright.
+
+```json
+{
+  "baseURL": "http://127.0.0.1:3000",
+  "server": { "command": ["pnpm", "run", "dev"], "timeoutMs": 120000 },
+  "screens": [
+    { "name": "overview", "path": "/ui-preview?screen=overview", "readySelector": "main" }
+  ],
+  "viewports": [
+    { "name": "desktop", "width": 1440, "height": 900, "colorScheme": "light" },
+    { "name": "mobile", "width": 390, "height": 844, "colorScheme": "dark" }
+  ],
+  "checks": { "overflow": "error", "contrast": "warning" },
+  "design": { "selectors": [".card", ".card h2"] },
+  "rules": [
+    { "selector": ".card", "styles": { "padding-top": "16px", "font-size": "14px" } }
+  ]
+}
+```
+
+Rules can be global or placed on a screen. Use CSS property names and values,
+including inherited variables such as `var(--space-4)`. A rule requires one visible
+match by default. Set `minCount` or `severity` to change that behavior.
+Screens may also specify `actions` containing `{ "type": "click", "selector": "..." }`
+or `{ "type": "select", "selector": "...", "value": "..." }`.
+Set `waitForThemeAttribute` when the application applies the selected color scheme
+through an `html[data-theme]` attribute.
+
+The audit checks computed styles, page overflow and optionally text contrast and clipping.
+Contrast is a heuristic that skips unsupported colors, images, gradients and
+transparent backgrounds without a known opaque ancestor. Use a dedicated accessibility
+audit for broader coverage. Set `checks.clipping` and optionally `clippingSelectors`
+to limit text clipping checks to relevant elements. A rule can assert colors, margins, padding, font properties
+and gaps. The checker does not infer the intended design.
+
+Setup also configures design snapshots for common elements. `record --write`
+records computed margins, padding, font properties and colors in
+`ui-preview.baseline.json`. Review and commit this file. Checks compare against it
+without rewriting it, including added or removed elements. Narrow `design.selectors`
+to stable product elements as needed. Set `design.properties` to override the
+property list and `design.severity` to `warning` if desired. Record again only after
+reviewing intentional changes, using the same browser and OS as CI.
+
+Reports support `--format json` and `--format markdown`. Exit codes are 0 for
+success or warnings, 1 for rule errors, and 2 for setup or startup errors. Screen
+failures produce screenshots under `.ui-preview/artifacts/`. Set `screenshots` to
+`true` to capture all screens. Ignore this directory in Git and upload it from CI when
+needed. The browser only allows same-origin HTTP GET/HEAD requests and blocks
+`/api` requests. Use isolated synthetic preview routes.
+
+RepNix detects the configured `health:ui` script and runs the audit through
+`pnpm health`. For a standalone report, run
+`pnpm exec repnix check ui-design --format markdown --output .ui-preview/report.md`.
+Screenshot regression comparisons can be added separately using Playwright's
+`toHaveScreenshot` and RepNix's existing visual-regression provider. Review and
+commit initial references in the same browser and OS environment used by CI.
+
+## Development
+
+Install Chromium before running the browser tests.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm build
+pnpm test
+```

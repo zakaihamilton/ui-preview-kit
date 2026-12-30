@@ -191,7 +191,8 @@ through an `html[data-theme]` attribute.
 
 The audit checks computed styles, page overflow and failed web font loads. Text contrast
 and clipping checks are optional. Set `checks.fonts` to `warning` or `off` to change
-the default font-loading error severity.
+the default font-loading error severity. Local-only font faces, including framework
+fallbacks, are excluded from web font load errors.
 Contrast is a heuristic that skips unsupported colors, images, gradients and
 transparent backgrounds without a known opaque ancestor. Use a dedicated accessibility
 audit for broader coverage. Set `checks.clipping` and optionally `clippingSelectors`

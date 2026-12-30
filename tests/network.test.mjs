@@ -138,6 +138,31 @@ test("reports failed web fonts after the font loading promise resolves", async (
   }
 });
 
+test("ignores unavailable local-only fallback faces while reporting web font failures", async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<style>
+      @font-face { font-family: "Example Fallback"; src: local("Missing System Font 12345"); }
+      @font-face { font-family: "Broken Web"; src: url(data:font/woff2;base64,AAAA); }
+      p { font-family: "Example Fallback", "Broken Web", serif; }
+    </style><p>Text</p>`);
+    await page.evaluate(() => document.fonts.ready);
+    const statuses = await page.evaluate(() =>
+      [...document.fonts].map((face) => face.status),
+    );
+    assert.deepEqual(statuses, ["error", "error"]);
+    const findings = await page.evaluate(inspectDocument, {
+      rules: [],
+      checks: { overflow: "off" },
+    });
+    assert.equal(findings.length, 1);
+    assert.match(findings[0].message, /Broken Web/);
+  } finally {
+    await browser.close();
+  }
+});
+
 test("allows Next HMR server messages without forwarding browser messages", async () => {
   const messages = [];
   const server = createServer((_req, res) => {

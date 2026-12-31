@@ -7,6 +7,46 @@ import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { runAudit } from "../lib/runner.mjs";
 import { inspectDocument } from "../lib/checks.mjs";
+import { writeBaseline } from "../lib/design.mjs";
+
+test("normalizes recorded font serialization while detecting real style changes", async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "ui-preview-fonts-"));
+  let color = "black";
+  const server = createServer((_req, res) => {
+    res.setHeader("Content-Type", "text/html");
+    res.end(`<html><body><p class="card" style="font-family:Arial,sans-serif;color:${color}">Text</p></body></html>`);
+  });
+  try {
+    await writeFile(path.join(root, "package.json"), "{}");
+    await symlink(
+      path.join(process.env.UI_PREVIEW_TEST_APP ?? fileURLToPath(new URL("..", import.meta.url)), "node_modules"),
+      path.join(root, "node_modules"),
+      "dir",
+    );
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const properties = ["font-family", "color"];
+    const config = {
+      baseURL: `http://127.0.0.1:${server.address().port}`,
+      screens: [{ name: "home", path: "/" }],
+      viewports: [{ name: "desktop", width: 1000, height: 800 }],
+      design: { selectors: [".card"], properties },
+      checks: { overflow: "off" },
+    };
+    const recorded = await runAudit(config, root, { recordDesign: true });
+    assert.equal(recorded.exitCode, 0);
+    for (const element of recorded.results[0].design)
+      element.styles["font-family"] = element.styles["font-family"].replace(/,\s*/g, ",   ");
+    await writeBaseline(root, recorded.results, properties);
+    assert.equal((await runAudit(config, root)).exitCode, 0);
+    color = "red";
+    const changed = await runAudit(config, root);
+    assert.ok(changed.results[0].findings.some((finding) => finding.property === "color"));
+    assert.equal(changed.exitCode, 1);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 test("browser detects rendered style and overflow violations", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "ui-preview-browser-"));
